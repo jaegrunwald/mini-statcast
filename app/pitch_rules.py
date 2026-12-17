@@ -1,6 +1,6 @@
 # The only place that defines what counts as a swing or a whiff
 
-WHIFFS = frozenset({"swinging_Strike", "swinging_strike_blocked", "foul_tip"})
+WHIFFS = frozenset({"swinging_strike", "swinging_strike_blocked", "foul_tip"})
 CONTACT = frozenset({"foul", "hit_into_play"})
 SWINGS = WHIFFS | CONTACT
 
