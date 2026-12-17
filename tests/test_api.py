@@ -1,13 +1,10 @@
-from app.ingestion import ingest_csv
-
-
-def test_csv_to_arsenal_end_to_end(conn, client, make_row, write_csv):
-    path = write_csv([
+def test_csv_to_arsenal_end_to_end(client, make_row, load):
+    report = load([
         make_row(pitch_number="1"),
         make_row(pitch_number="2"),
         make_row(pitch_number="3", pitch_type="SL", pitch_name="Slider"),
     ])
-    assert ingest_csv(conn, path) == 3
+    assert report.inserted == 3
 
     response = client.get("/pitchers/100/arsenal")
 
@@ -17,9 +14,13 @@ def test_csv_to_arsenal_end_to_end(conn, client, make_row, write_csv):
         "full_name": "Doe, John",
         "total_pitches": 3,
         "arsenal": [
-            {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pitches": 2, "mix_pct": 66.7},
-            {"pitch_type": "SL", "pitch_name": "Slider", "pitches": 1, "mix_pct": 33.3},
-        ],
+            {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pitches": 2, "mix_pct": 66.7,
+            "avg_velocity": 95.0, "avg_spin": 2300.0,
+            "swings": 0, "whiffs": 0, "whiff_pct": None},
+            {"pitch_type": "SL", "pitch_name": "Slider", "pitches": 1, "mix_pct": 33.3,
+            "avg_velocity": 95.0, "avg_spin": 2300.0,
+            "swings": 0, "whiffs": 0, "whiff_pct": None},
+            ],
     }
 
 

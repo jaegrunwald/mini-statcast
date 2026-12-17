@@ -7,7 +7,8 @@ from pydantic import (
 
 from app.pitch_rules import KNOWN, SWINGS, WHIFFS
 
-MlbId = Annotated[int, Field(gt=0)]
+# SQLite integers are 64-bit. A larger value must be a rejected row, not a crash.
+PositiveInt = Annotated[int, Field(gt=0, lt=2**63)]
 Hand = Literal["L", "R"]
 NULL_STRINGS = {"", "null", "nan", "none"}
 
@@ -19,14 +20,14 @@ class PitchRow(BaseModel):
         extra="ignore", frozen=True, str_strip_whitespace=True, allow_inf_nan=False
     )
 
-    game_pk: MlbId
-    at_bat_number: Annotated[int, Field(ge=1)]
-    pitch_number: Annotated[int, Field(ge=1)]
+    game_pk: PositiveInt
+    at_bat_number: PositiveInt
+    pitch_number: PositiveInt
     game_date: date
     home_team: Annotated[str, Field(min_length=2, max_length=3)]
     away_team: Annotated[str, Field(min_length=2, max_length=3)]
-    pitcher: MlbId
-    batter: MlbId
+    pitcher: PositiveInt
+    batter: PositiveInt
     player_name: str | None = None
     stand: Hand
     p_throws: Hand
@@ -74,6 +75,11 @@ class PitchTypeStats(BaseModel):
     pitch_name: str | None
     pitches: int
     mix_pct: float
+    avg_velocity: (float | None)
+    avg_spin: (float | None)
+    swings: int
+    whiffs: int
+    whiff_pct: (float | None)
 
 
 class ArsenalResponse(BaseModel):

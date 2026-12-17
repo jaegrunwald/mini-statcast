@@ -1,0 +1,10 @@
+game_pk,at_bat_number,pitch_number,game_date,home_team,away_team,pitcher,batter,player_name,stand,p_throws,pitch_type,pitch_name,release_speed,release_spin_rate,type,description,events
+1,2,1,2024-04-01,CHC,COL,100,200,"Doe, John",L,R,,4-Seam Fastball,95.1,2300,S,called_strike,
+1,2,2,2024-04-01,CHC,COL,100,200,"Doe, John",L,R,FF,4-Seam Fastball,951,2300,S,foul,
+1,2,3,2024-04-01,CHC,COL,100,200,"Doe, John",L,R,FF,4-Seam Fastball,fast,2300,S,foul,
+1,2,4,2024-04-01,CHC,COL,100,200,"Doe, John",L,R,SL,Slider,86.2,9999,B,ball,
+,2,5,2024-04-01,CHC,COL,100,200,"Doe, John",L,R,SL,Slider,86.2,2510,B,ball,
+1,2,6,2024-04-01,CHC,COL,,200,"Doe, John",L,R,SL,Slider,86.2,2510,B,ball,
+1,2,7,2024-04-01,CHC,COL,100,200,"Doe, John",L,R,SL,Slider,86.2,2510,S,teleported,
+1,2,8,2024-13-45,CHC,COL,100,,"Doe, John",S,R,,,951,2510,Q,ball,
+1,2,9,2024-04-01,CHC,COL,100,200,"Doe, John",L,R,FF,4-Seam Fastball,95.4,2310,X,hit_into_play,single

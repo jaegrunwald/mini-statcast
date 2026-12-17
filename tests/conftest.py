@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db import connect, connect_readonly, get_db
+from app.ingestion import ingest_csv
 from app.main import app
 
 GOOD_ROW = {
@@ -27,7 +28,7 @@ def make_row():
 def write_csv(tmp_path):
     def _write(rows):
         path = tmp_path / "pitches.csv"
-        with path.open("w", newline="") as f:
+        with path.open("w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=GOOD_ROW)
             writer.writeheader()
             writer.writerows(rows)
@@ -45,6 +46,17 @@ def conn(db_path):
     connection = connect(db_path)
     yield connection
     connection.close()
+
+
+@pytest.fixture
+def rejects_path(tmp_path):
+    return tmp_path / "rejected.jsonl"
+
+
+@pytest.fixture
+def load(conn, write_csv, rejects_path):
+    """Write rows to a CSV, ingest it, and return the report."""
+    return lambda rows: ingest_csv(conn, write_csv(rows), rejects_path)
 
 
 @pytest.fixture

@@ -1,8 +1,15 @@
 import csv
+import json
 import sqlite3
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
+
+from pydantic import ValidationError
 
 from app.models import PitchRow
+
+Outcome = Literal["inserted", "updated", "unchanged"]
 
 UPSERT_GAME = """
 INSERT INTO games (game_pk, game_date, home_team, away_team)
@@ -38,8 +45,28 @@ WHERE ({", ".join("pitches." + c for c in VALUE_COLUMNS)})
    IS NOT ({", ".join("excluded." + c for c in VALUE_COLUMNS)})
 """
 
+PITCH_EXISTS = """
+SELECT 1 FROM pitches
+WHERE game_pk = ? AND at_bat_number = ? AND pitch_number = ?
+"""
 
-def save_pitch(conn: sqlite3.Connection, row: PitchRow) -> None:
+
+class MissingHeaderError(Exception):
+    """The CSV lacks columns we need, so no row in it can be trusted."""
+
+
+@dataclass
+class IngestReport:
+    """Pitch counts for one file. read = the sum of the other four."""
+
+    read: int = 0
+    inserted: int = 0
+    updated: int = 0
+    unchanged: int = 0
+    rejected: int = 0
+
+
+def save_pitch(conn: sqlite3.Connection, row: PitchRow) -> Outcome:
     # Parents first, or the foreign keys on pitches will fail.
     conn.execute(UPSERT_GAME, {
         "game_pk": row.game_pk,
@@ -49,7 +76,12 @@ def save_pitch(conn: sqlite3.Connection, row: PitchRow) -> None:
     })
     conn.execute(UPSERT_PLAYER, (row.pitcher, row.player_name))
     conn.execute(UPSERT_PLAYER, (row.batter, None))
-    conn.execute(UPSERT_PITCH, {
+    # The upsert reports 1 changed row for both an insert and an update, so
+    # look first to tell them apart.
+    exists = conn.execute(
+        PITCH_EXISTS, (row.game_pk, row.at_bat_number, row.pitch_number)
+    ).fetchone()
+    cursor = conn.execute(UPSERT_PITCH, {
         "game_pk": row.game_pk,
         "at_bat_number": row.at_bat_number,
         "pitch_number": row.pitch_number,
@@ -67,13 +99,52 @@ def save_pitch(conn: sqlite3.Connection, row: PitchRow) -> None:
         "is_swing": int(row.is_swing),
         "is_whiff": int(row.is_whiff),
     })
+    if not exists:
+        return "inserted"
+    return "updated" if cursor.rowcount else "unchanged"
 
 
-def ingest_csv(conn: sqlite3.Connection, csv_path: Path) -> int:
-    """Load a CSV in one transaction. Phase 2 adds rejected-row handling."""
-    count = 0
-    with csv_path.open(encoding="utf-8-sig", newline="") as f, conn:
-        for raw in csv.DictReader(f):
-            save_pitch(conn, PitchRow.model_validate(raw))
-            count += 1
-    return count
+def check_header(fieldnames: list[str] | None) -> None:
+    # Every column must be present, even those whose values may be blank. If
+    # release_speed vanished, a re-run would overwrite good velocities with NULL.
+    missing = [c for c in PitchRow.model_fields if c not in (fieldnames or [])]
+    if missing:
+        raise MissingHeaderError(f"missing required columns: {', '.join(missing)}")
+
+
+def describe_rejection(line: int, raw: dict, error: ValidationError) -> str:
+    """One JSON line holding every reason the row failed, not just the first."""
+    return json.dumps({
+        "line": line,
+        "errors": [
+            {"field": ".".join(map(str, e["loc"])), "message": e["msg"]}
+            for e in error.errors()
+        ],
+        "row": raw,
+    }, ensure_ascii=False)
+
+
+def ingest_csv(
+    conn: sqlite3.Connection, csv_path: Path, rejects_path: Path
+) -> IngestReport:
+    """Load a CSV in one transaction. Bad rows go to rejects_path.
+
+    rejects_path is overwritten, so it always describes the latest run.
+    """
+    report = IngestReport()
+    with csv_path.open(encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        check_header(reader.fieldnames)
+        # "with conn" commits at the end, or rolls the whole file back on an error.
+        with rejects_path.open("w", encoding="utf-8") as rejects, conn:
+            for raw in reader:
+                report.read += 1
+                try:
+                    row = PitchRow.model_validate(raw)
+                except ValidationError as error:
+                    report.rejected += 1
+                    rejects.write(describe_rejection(reader.line_num, raw, error) + "\n")
+                    continue
+                outcome = save_pitch(conn, row)
+                setattr(report, outcome, getattr(report, outcome) + 1)
+    return report
