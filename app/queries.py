@@ -1,5 +1,7 @@
 import sqlite3
 
+from app.pitch_rules import STRIKEOUTS, WALKS
+
 ARSENAL = """
 SELECT pitch_type,
        MAX(pitch_name) AS pitch_name,
@@ -17,6 +19,9 @@ GROUP BY pitch_type
 ORDER BY pitches DESC, pitch_type
 """
 
+def sql_list(values) -> str:
+# Turn constants (neveer use input) into 'a', 'b' for an IN (...) list.
+   return ",".join(f"'{v}'" for v in sorted(values))
 
 def get_player(conn: sqlite3.Connection, player_id: int) -> sqlite3.Row | None:
     return conn.execute(
@@ -31,3 +36,42 @@ def get_arsenal(
         ARSENAL, {"player_id": player_id, "batter_hand": batter_hand}
     )
     return [dict(r) for r in rows]
+
+
+
+GAME = "SELECT game_pk, game_date, home_team, away_team FROM games WHERE game_pk = ?"
+
+GAME_PITCHERS = f"""
+SELECT p.pitcher_id AS player_id,
+       pl.full_name,
+       COUNT(*) AS pitches,
+       COUNT(*) FILTER (WHERE p.result_type = 'B')        AS balls,
+       COUNT(*) FILTER (WHERE p.result_type IN ('S', 'X')) AS strikes,
+       COUNT(*) FILTER (WHERE p.is_whiff = 1)             AS whiffs,
+       COUNT(DISTINCT p.at_bat_number)                    AS batters_faced,
+       COUNT(*) FILTER (WHERE p.events IN ({sql_list(STRIKEOUTS)})) AS strikeouts,
+       COUNT(*) FILTER (WHERE p.events IN ({sql_list(WALKS)}))      AS walks
+FROM pitches AS p
+JOIN players AS pl ON pl.player_id = p.pitcher_id
+WHERE p.game_pk = :game_pk
+GROUP BY p.pitcher_id
+ORDER BY MIN(p.at_bat_number)
+"""
+
+
+def get_game(conn: sqlite3.Connection, game_pk: int) -> sqlite3.Row | None:
+    return conn.execute(GAME, (game_pk,)).fetchone()
+
+
+def count_game_pitches(conn: sqlite3.Connection, game_pk: int) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM pitches WHERE game_pk = ?", (game_pk,)
+    ).fetchone()[0]
+
+
+def get_game_pitchers(conn: sqlite3.Connection, game_pk: int) -> list[dict]:
+    return [dict(r) for r in conn.execute(GAME_PITCHERS, {"game_pk": game_pk})]
+
+
+def count_pitches(conn: sqlite3.Connection) -> int:
+    return conn.execute("SELECT COUNT(*) FROM pitches").fetchone()[0]

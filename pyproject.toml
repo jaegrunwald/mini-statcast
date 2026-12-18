@@ -15,7 +15,7 @@ build-backend = "setuptools.build_meta"
 packages = ["app"]
 
 [tool.setuptools.package-data]
-app = ["schema.sql"]
+app = ["schema.sql", "static/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

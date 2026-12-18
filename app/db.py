@@ -2,6 +2,7 @@ import os
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
+from fastapi import HTTPException
 
 DB_PATH = Path(os.getenv("STATCAST_DB", "statcast.db"))
 SCHEMA = Path(__file__).with_name("schema.sql")
@@ -25,7 +26,11 @@ def connect_readonly(path: Path) -> sqlite3.Connection:
 
 def get_db() -> Iterator[sqlite3.Connection]:
     """FastAPI dependency: one connection per request."""
-    conn = connect_readonly(DB_PATH)
+    try:
+        conn = connect_readonly(DB_PATH)
+    except sqlite3.OperationalError:
+        # The file is missing or unreadable: the service is down, not broken.
+        raise HTTPException(503, "Database unavailable") from None
     try:
         yield conn
     finally:

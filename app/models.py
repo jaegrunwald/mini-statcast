@@ -87,3 +87,30 @@ class ArsenalResponse(BaseModel):
     full_name: str | None
     total_pitches: int
     arsenal: list[PitchTypeStats]
+
+
+
+class PitcherLine(BaseModel):
+    player_id: int
+    full_name: str | None
+    pitches: int
+    balls: int
+    strikes: int
+    whiffs: int
+    batters_faced: int
+    strikeouts: int
+    walks: int
+
+
+class GameSummary(BaseModel):
+    game_pk: int
+    game_date: date
+    home_team: str
+    away_team: str
+    total_pitches: int
+    pitchers: list[PitcherLine]
+
+
+class Health(BaseModel):
+    status: str
+    pitches: int

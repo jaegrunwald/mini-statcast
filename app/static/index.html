@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Statcast</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="site-title" href="#/">Mini Statcast</a>
+    <!-- components/health.js fills this in -->
+    <span id="health" class="badge">Checking…</span>
+  </header>
+
+  <!-- router.js renders the current view in here -->
+  <main id="app"></main>
+
+  <!-- type="module" lets the browser load the import statements itself: no build step -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

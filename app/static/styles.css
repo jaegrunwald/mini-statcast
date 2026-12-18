@@ -1,0 +1,86 @@
+/* Colors and spacing live here, so restyling means changing a few values. */
+:root {
+  --bg: #ffffff;
+  --text: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --accent: #0e3386;  /* Cubs blue */
+  --ok: #1a7f37;
+  --bad: #cf222e;
+  --hover: #f3f6fb;
+  --space: 1rem;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space);
+}
+
+h1 { font-size: 1.5rem; margin: 0.5rem 0; }
+
+/* ---- Header ------------------------------------------------------------- */
+.site-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem var(--space);
+  background: var(--accent);
+}
+.site-title { color: #fff; font-weight: 700; font-size: 1.1rem; text-decoration: none; }
+
+/* ---- Health badge (health.js sets ok or bad) ---------------------------- */
+.badge {
+  font-size: 0.85rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--muted);
+}
+.badge.ok { color: var(--ok); }
+.badge.bad { color: #fff; background: var(--bad); }
+
+/* ---- Tables ------------------------------------------------------------- */
+table { width: 100%; border-collapse: collapse; margin-top: var(--space); }
+th, td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); text-align: left; }
+th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
+/* Right-aligned, equal-width digits so numbers line up in columns */
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover { background: var(--hover); }
+
+/* ---- Mix % bar: a grey track, filled to the mix % by arsenal.js -------- */
+.mix { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar { display: inline-block; width: 80px; height: 8px; background: var(--border); vertical-align: middle; }
+.bar > span { display: block; height: 100%; background: var(--accent); }
+
+/* ---- Hand toggle (All / L / R) ------------------------------------------
+   The current link has aria-current="page": the same attribute screen readers
+   announce is what highlights it. */
+.hand-toggle { display: flex; gap: 0.25rem; margin: 0.5rem 0; }
+.hand-toggle a {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+.hand-toggle a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ---- Links and the home form -------------------------------------------- */
+.back { color: var(--accent); text-decoration: none; }
+.home { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.home h1 { width: 100%; }
+.home input, .home button { font: inherit; padding: 0.4rem 0.8rem; }
+.home button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+
+/* ---- Messages: loading, errors, empty results --------------------------- */
+.message { color: var(--muted); }
+.message.error { color: var(--bad); }
