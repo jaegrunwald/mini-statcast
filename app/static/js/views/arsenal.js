@@ -1,21 +1,19 @@
 // @ts-check
 // #/pitchers/:playerId?game=824660&hand=L  -> one pitcher's arsenal.
 
-import { getArsenal } from "../api.js";
+import { getArsenal, getBatters } from "../api.js";
 import { renderTable } from "../components/table.js";
 import { h } from "../dom.js";
-import { num, pct, playerName } from "../format.js";
+import { num, pct, playerName, rate } from "../format.js";
 import { message } from "../router.js";
 
 /**
- * A mix % bar: a grey track with a filled span whose width is the percentage.
- * TODO: h("span", { class: "bar" }, h("span", { style: `width: ${value}%` }))
- *       then show pct(value) next to it.
-
+ * A mix % bar: a grey track with a filled span whose width is the percentage,
+ * followed by the percentage as text.
+ *
  * @param {number} value
  * @returns {Node}
  */
-
 function mixBar(value) {
   return h("span", { class: "mix" },
     h("span", { class: "bar" }, h("span", { style: `width: ${value}%` })),
@@ -24,9 +22,8 @@ function mixBar(value) {
 }
 
 /**
- * TODO: add pitches, mix_pct (render with mixBar), avg_velocity (num, 1 digit),
- *       avg_spin (num, 0 digits), swings, whiffs and whiff_pct (format: pct).
- *       pct shows "—" for null whiff_pct, meaning "no swings", which differs from 0.0%.
+ * The arsenal table's columns. Mix % is drawn as a bar. Whiff % shows "—" when
+ * a pitch drew no swings, which is different from 0.0% (swings, no whiffs).
  *
  * @type {import("../components/table.js").Column<import("../api.js").PitchTypeStats>[]}
  */
@@ -42,13 +39,31 @@ const COLUMNS = [
 ];
 
 /**
- * The All / vs L / vs R links. These are links, not buttons, so the choice lives
- * in the URL and refresh or back keeps it.
+ * Columns for the batters-faced table. Rates show "—" when there are no at bats.
  *
- * TODO: for each option [label, hand] in [["All", null], ["vs L", "L"], ["vs R", "R"]]:
- *   build a copy of `query` (new URLSearchParams(query)), set or delete "hand",
- *   and make <a href={`#/pitchers/${playerId}?${copy}`}>. Give the current
- *   option aria-current="page" so the CSS can highlight it.
+ * @type {import("../components/table.js").Column<import("../api.js").BatterLine>[]}
+ */
+const BATTER_COLUMNS = [
+  { key: "full_name", label: "Batter", render: (b) => playerName(b.full_name, b.player_id) },
+  { key: "bats", label: "Bats" },
+  { key: "plate_appearances", label: "PA", numeric: true },
+  { key: "at_bats", label: "AB", numeric: true },
+  { key: "hits", label: "H", numeric: true },
+  { key: "doubles", label: "2B", numeric: true },
+  { key: "home_runs", label: "HR", numeric: true },
+  { key: "walks", label: "BB", numeric: true },
+  { key: "strikeouts", label: "K", numeric: true },
+  { key: "avg", label: "AVG", numeric: true, format: rate },
+  { key: "obp", label: "OBP", numeric: true, format: rate },
+  { key: "slg", label: "SLG", numeric: true, format: rate },
+  { key: "pitches", label: "Pitches", numeric: true },
+];
+
+/**
+ * The All / vs L / vs R links. These are links, not buttons, so the choice lives
+ * in the URL and refresh or back keeps it. Each link copies the current query
+ * (keeping ?game=) and sets or removes "hand". The current option gets
+ * aria-current="page", which both screen readers and the CSS use.
  *
  * @param {string} playerId
  * @param {URLSearchParams} query
@@ -73,23 +88,21 @@ function handToggle(playerId, query) {
 }
 
 /**
- * TODO:
- *   1. const hand = ctx.query.get("hand")   ("L", "R" or null)
- *   2. const data = await getArsenal(ctx.params.playerId, hand, ctx.signal)
- *   3. Return a <section> holding:
- *        - a back link to `#/games/${game}`, only when ctx.query has "game"
- *        - a heading with playerName(data.full_name, data.player_id)
- *        - handToggle(ctx.params.playerId, ctx.query)
- *        - a line with data.total_pitches
- *        - the table, or message("No pitches for this filter.") when
- *          data.arsenal is empty (a known pitcher can have none against one hand)
+ * The pitcher's page: arsenal and batters faced, loaded in parallel and both
+ * filtered by ?hand=. A back link appears when ?game= says where we came from.
+ * A known pitcher can have no pitches against one hand, so empty results show
+ * a message instead of an empty table.
  *
  * @param {import("../router.js").ViewContext} ctx
  * @returns {Promise<HTMLElement>}
  */
 export async function render(ctx) {
   const hand = /** @type {"L" | "R" | null} */ (ctx.query.get("hand"));
-  const data = await getArsenal(ctx.params.playerId, hand, ctx.signal);
+  // Both requests at once: the page waits for the slower one, not the sum of both.
+  const [data, faced] = await Promise.all([
+    getArsenal(ctx.params.playerId, hand, ctx.signal),
+    getBatters(ctx.params.playerId, hand, ctx.signal),
+  ]);
   const game = ctx.query.get("game");
   return h("section", {},
     game && h("a", { class: "back", href: `#/games/${game}` }, "← Back to game"),
@@ -99,5 +112,11 @@ export async function render(ctx) {
     data.arsenal.length
       ? renderTable({ columns: COLUMNS, rows: data.arsenal })
       : message("No pitches for this filter."),
+    h("h2", {}, "Batters faced"),
+    faced.batters.length
+      ? renderTable({ columns: BATTER_COLUMNS, rows: faced.batters })
+      : message("No batters for this filter."),
+    faced.batters.length > 0 &&
+      message("Small samples: a single game is only a few plate appearances per batter."),
   );
 }

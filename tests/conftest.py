@@ -56,7 +56,7 @@ def rejects_path(tmp_path):
 @pytest.fixture
 def load(conn, write_csv, rejects_path):
     """Write rows to a CSV, ingest it, and return the report."""
-    return lambda rows: ingest_csv(conn, write_csv(rows), rejects_path)
+    return lambda rows, **options: ingest_csv(conn, write_csv(rows), rejects_path, **options)
 
 
 @pytest.fixture

@@ -7,7 +7,7 @@ export const DASH = "—";
 
 /**
  * A number with a fixed number of decimals, or DASH for null.
- * TODO: num(94.12, 1) -> "94.1", num(2092, 0) -> "2092", num(null) -> "—"
+ * num(94.12, 1) -> "94.1", num(2092, 0) -> "2092", num(null) -> "—"
  *
  * @param {number | null | undefined} value
  * @param {number} [digits]
@@ -18,7 +18,7 @@ export function num(value, digits = 0) {
 
 /**
  * A percentage with one decimal, or DASH for null.
- * TODO: pct(27.1) -> "27.1%", pct(0) -> "0.0%", pct(null) -> "—"
+ * pct(27.1) -> "27.1%", pct(0) -> "0.0%", pct(null) -> "—"
  * Careful: 0 is a real value (swings but no whiffs). Only null means "no data".
  *
  * @param {number | null | undefined} value
@@ -30,7 +30,7 @@ export function pct(value) {
 
 /**
  * A player's name, falling back to their ID when the name is unknown.
- * TODO: playerName("Buehler, Walker", 621111) -> "Buehler, Walker"
+ * playerName("Buehler, Walker", 621111) -> "Buehler, Walker"
  *       playerName(null, 621111)              -> "Player 621111"
  *
  * @param {string | null} name
@@ -39,4 +39,17 @@ export function pct(value) {
  */
 export function playerName(name, id) {
   return name ?? `Player ${id}`;
+}
+
+/**
+ * A rate stat the way baseball writes it, or DASH for null (no at bats).
+ * rate(0.6667) -> ".667", rate(1.667) -> "1.667", rate(0) -> ".000", rate(null) -> "—"
+ *
+ * @param {number | null | undefined} value
+ * @returns {string}
+ */
+export function rate(value) {
+  if (value == null) return DASH;
+  const text = value.toFixed(3);
+  return value < 1 ? text.replace(/^0/, "") : text;
 }

@@ -43,6 +43,7 @@ def test_corrected_pitch_type_is_an_update(conn, load, make_row):
     ({"batter": ""}, {"batter"}),
     ({"game_pk": "9" * 25}, {"game_pk"}),
     ({"description": "teleported"}, {"description"}),
+    ({"events": "teleported"}, {"events"}),
     ({"pitcher": "", "pitch_type": "", "release_speed": "950"},
      {"pitcher", "pitch_type", "release_speed"}),
 ])
@@ -80,10 +81,10 @@ def test_unexpected_error_rolls_back_the_whole_file(conn, load, make_row, monkey
     from app import ingestion
     real_save = ingestion.save_pitch
 
-    def fail_on_second(conn, row):
+    def fail_on_second(conn, row, *options):
         if row.pitch_number == 2:
             raise RuntimeError("boom")
-        return real_save(conn, row)
+        return real_save(conn, row, *options)
 
     monkeypatch.setattr(ingestion, "save_pitch", fail_on_second)
     with pytest.raises(RuntimeError):

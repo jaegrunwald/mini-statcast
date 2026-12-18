@@ -12,16 +12,12 @@
  */
 
 /**
- * TODO:
- *   1. document.createElement(tag)
- *   2. For each [name, value] in props:
- *        - a name starting with "on" (onclick): addEventListener(name.slice(2), value)
- *        - otherwise: setAttribute(name, value), skipping null and false
- *   3. For each child (flatten nested arrays with .flat()):
- *        - skip null, undefined and false, so `cond && h(...)` works
- *        - a Node: append it as it is
- *        - anything else: append document.createTextNode(String(child))
- *   4. Return the element.
+ * Create an element with attributes, event handlers and children.
+ *
+ * Props starting with "on" (onclick, onsubmit) become event listeners; other
+ * props become attributes, skipping null and false. Children are flattened one
+ * level; null, undefined and false are skipped, so `cond && h(...)` works.
+ * Nodes are appended as they are, and anything else as a text node.
  *
  * @param {string} tag
  * @param {Record<string, any>} [props]

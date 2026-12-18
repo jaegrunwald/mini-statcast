@@ -9,8 +9,6 @@ import { navigate } from "../router.js";
 
 /**
  * The pitcher table's columns. Adding a stat to the page is one line here.
- * TODO: add pitches, balls, strikes, whiffs, batters_faced (label "BF"),
- *       strikeouts ("K") and walks ("BB"), each with numeric: true.
  *
  * @type {import("../components/table.js").Column<import("../api.js").PitcherLine>[]}
  */
@@ -26,15 +24,9 @@ const COLUMNS = [
 ];
 
 /**
- * TODO:
- *   1. const game = await getGameSummary(ctx.params.gamePk, ctx.signal)
- *      (no try/catch: the router shows errors, including the API's 404 message)
- *   2. Return a <section> holding:
- *        - a heading: `${game.away_team} @ ${game.home_team}`
- *        - a line with game.game_date and game.total_pitches
- *        - renderTable({ columns: COLUMNS, rows: game.pitchers, onRowClick })
- *   3. onRowClick(p): navigate(`/pitchers/${p.player_id}?game=${game.game_pk}`)
- *      Passing ?game= lets the arsenal page link back here.
+ * The game's page: matchup, date, total pitches and one row per pitcher.
+ * There's no try/catch: the router shows errors, including the API's 404.
+ * Clicking a pitcher opens their page with ?game= so it can link back here.
  *
  * @param {import("../router.js").ViewContext} ctx
  * @returns {Promise<HTMLElement>}

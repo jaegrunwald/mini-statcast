@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import queries
 from app.db import get_db
-from app.models import ArsenalResponse, GameSummary, Hand, Health
+from app.models import ArsenalResponse, BattersResponse, GameSummary, Hand, Health
 
 app = FastAPI(title="Mini Statcast")
 Db = Annotated[sqlite3.Connection, Depends(get_db)]
@@ -34,6 +34,18 @@ def pitcher_arsenal(player_id: int, db: Db, batter_hand: Hand | None = None):
         "full_name": player["full_name"],
         "total_pitches": sum(p["pitches"] for p in arsenal),
         "arsenal": arsenal,
+    }
+
+
+@app.get("/pitchers/{player_id}/batters", response_model=BattersResponse)
+def batters_vs_pitcher(player_id: int, db: Db, batter_hand: Hand | None = None):
+    player = queries.get_player(db, player_id)
+    if player is None:
+        raise HTTPException(404, f"Player {player_id} not found")
+    return {
+        "player_id": player["player_id"],
+        "full_name": player["full_name"],
+        "batters": queries.get_batters_vs_pitcher(db, player_id, batter_hand),
     }
 
 

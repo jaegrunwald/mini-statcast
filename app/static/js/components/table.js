@@ -24,18 +24,12 @@ import { h } from "../dom.js";
  */
 
 /**
- * TODO:
- *   1. <thead>: one <th> per column, using its label.
- *   2. <tbody>: one <tr> per row. For each column, the cell is:
- *        column.render(row)                if render is given
- *        column.format(row[column.key])    if format is given
- *        row[column.key]                   otherwise
- *      Add class "num" to <th> and <td> when column.numeric is true.
- *   3. If onRowClick is given, give each <tr> class "clickable" and an
- *      onclick that calls onRowClick(row).
- *   Build it all with h(); don't write HTML strings.
+ * One <th> per column, then one <tr> per row. A cell uses column.render(row)
+ * if given, else column.format(value), else the raw value (see cell() below).
+ * Numeric columns get class "num" for right alignment. With onRowClick, rows
+ * are clickable. Built with h(), never HTML strings, so text stays text.
  *
- *   Later: sorting fits here, by making headers clickable and re-sorting rows.
+ * Later: sorting fits here, by making headers clickable and re-sorting rows.
  *
  * @template T
  * @param {{

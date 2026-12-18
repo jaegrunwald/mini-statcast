@@ -8,16 +8,11 @@ import { navigate } from "../router.js";
 const DEFAULT_GAME = "824660";
 
 /**
- * TODO:
- *   Return a <form> holding:
- *     - a heading, for example "Open a game"
- *     - <input name="gamePk" value=DEFAULT_GAME inputmode="numeric" required>
- *     - a submit <button>
- *   onsubmit: call event.preventDefault() (or the page reloads), read the
- *   input's value, and navigate(`/games/${value}`).
+ * The home page: a form to open a game by its ID, pre-filled with the one
+ * real game. preventDefault() stops the browser reloading the page on submit.
  *
- *   Later: replace the input with a list of games, once there's a
- *   GET /games endpoint.
+ * Later: replace the input with a list of games, once there's a
+ * GET /games endpoint.
  *
  * @param {import("../router.js").ViewContext} ctx
  * @returns {Promise<HTMLElement>}

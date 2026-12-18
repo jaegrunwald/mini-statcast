@@ -10,6 +10,9 @@ from pydantic import ValidationError
 from app.models import PitchRow
 
 Outcome = Literal["inserted", "updated", "unchanged"]
+# Savant puts the searched-for player in player_name: the pitcher in a pitcher
+# search, the batter in a batter search. The file itself does not say which.
+NamesFrom = Literal["pitcher", "batter"]
 
 UPSERT_GAME = """
 INSERT INTO games (game_pk, game_date, home_team, away_team)
@@ -66,7 +69,9 @@ class IngestReport:
     rejected: int = 0
 
 
-def save_pitch(conn: sqlite3.Connection, row: PitchRow) -> Outcome:
+def save_pitch(
+    conn: sqlite3.Connection, row: PitchRow, names_from: NamesFrom = "pitcher"
+) -> Outcome:
     # Parents first, or the foreign keys on pitches will fail.
     conn.execute(UPSERT_GAME, {
         "game_pk": row.game_pk,
@@ -74,8 +79,11 @@ def save_pitch(conn: sqlite3.Connection, row: PitchRow) -> Outcome:
         "home_team": row.home_team,
         "away_team": row.away_team,
     })
-    conn.execute(UPSERT_PLAYER, (row.pitcher, row.player_name))
-    conn.execute(UPSERT_PLAYER, (row.batter, None))
+    # Only the named player gets the name; COALESCE in UPSERT_PLAYER keeps the other's.
+    pitcher_name = row.player_name if names_from == "pitcher" else None
+    batter_name = row.player_name if names_from == "batter" else None
+    conn.execute(UPSERT_PLAYER, (row.pitcher, pitcher_name))
+    conn.execute(UPSERT_PLAYER, (row.batter, batter_name))
     # The upsert reports 1 changed row for both an insert and an update, so
     # look first to tell them apart.
     exists = conn.execute(
@@ -125,7 +133,10 @@ def describe_rejection(line: int, raw: dict, error: ValidationError) -> str:
 
 
 def ingest_csv(
-    conn: sqlite3.Connection, csv_path: Path, rejects_path: Path
+    conn: sqlite3.Connection,
+    csv_path: Path,
+    rejects_path: Path,
+    names_from: NamesFrom = "pitcher",
 ) -> IngestReport:
     """Load a CSV in one transaction. Bad rows go to rejects_path.
 
@@ -145,6 +156,6 @@ def ingest_csv(
                     report.rejected += 1
                     rejects.write(describe_rejection(reader.line_num, raw, error) + "\n")
                     continue
-                outcome = save_pitch(conn, row)
+                outcome = save_pitch(conn, row, names_from)
                 setattr(report, outcome, getattr(report, outcome) + 1)
     return report

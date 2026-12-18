@@ -1,8 +1,8 @@
 # Mini Statcast: Pitch Ingestion & Pitcher Arsenal API
 
 Loads Statcast pitch-by-pitch CSVs into SQLite and serves pitcher arsenals,
-game summaries and a health check over a FastAPI JSON API, plus a small
-read-only viewer in the browser.
+how batters fared against each pitcher, game summaries and a health check over
+a FastAPI JSON API, plus a small read-only viewer in the browser.
 
 The priorities, in order: data integrity, idempotent ingestion, clean layering
 and tests. Features came after those.
@@ -11,7 +11,8 @@ and tests. Features came after those.
   library (no ORM), pytest. The viewer is plain HTML and JavaScript with no
   build step.
 - **Data:** one real game, Padres at Cubs on 2026-07-01 (`game_pk` 824660,
-  297 pitches), exported from Baseball Savant.
+  297 pitches), exported from Baseball Savant twice: once as a pitcher search
+  and once as a batter search, for the batters' names.
 
 ## Quick start
 
@@ -31,8 +32,8 @@ Linux. Each step can also run on its own:
 | Command | What it does |
 |---|---|
 | `python tasks.py setup` | Creates `.venv` and installs the app with its dev tools |
-| `python tasks.py seed` | Loads `data/savant_data.csv` into `statcast.db` |
-| `python tasks.py test` | Runs the test suite (41 tests) |
+| `python tasks.py seed` | Loads the real game into `statcast.db`: the pitches, then the batters' names |
+| `python tasks.py test` | Runs the test suite (51 tests) |
 | `python tasks.py run` | Serves the API and viewer on port 8000 (stop with Ctrl+C) |
 
 `seed` is safe to repeat: a second run inserts and updates nothing.
@@ -40,7 +41,7 @@ Linux. Each step can also run on its own:
 ## Loading data
 
 ```
-python ingest.py [CSV] [--db statcast.db] [--rejects rejected_rows.jsonl]
+python ingest.py [CSV] [--db statcast.db] [--rejects rejected_rows.jsonl] [--names-from pitcher|batter]
 ```
 
 With no arguments it loads the real game. Output from a first run:
@@ -56,6 +57,17 @@ Rejected rows and reasons: rejected_rows.jsonl
 ```
 
 A second run reports `inserted 0, updated 0, unchanged 295`.
+
+**Player names.** Baseball Savant puts the searched-for player in
+`player_name`: the pitcher in a pitcher search, the batter in a batter search.
+The file doesn't say which, so `--names-from` tells the loader (default
+`pitcher`). `data/savant_batter.csv` is the same game from a batter search,
+and loading it only fills in batter names; all 295 pitches come back
+`unchanged`:
+
+```
+python ingest.py data/savant_batter.csv --names-from batter
+```
 
 - **Bad rows never stop the run.** Each one goes to `rejected_rows.jsonl` with
   its line number, the raw row and every reason it failed, not just the first.
@@ -121,6 +133,30 @@ curl "http://127.0.0.1:8000/pitchers/621111/arsenal?batter_hand=L"
 - **200 with an empty arsenal** for a known player with no matching pitches.
 - **422** for `batter_hand` other than `L` or `R`.
 
+### `GET /pitchers/{player_id}/batters[?batter_hand=L|R]`
+
+Each batter's results against the pitcher, most plate appearances first.
+`bats` is `S` when the batter hit from both sides against this pitcher.
+
+```
+curl http://127.0.0.1:8000/pitchers/621111/batters
+```
+```json
+{
+  "player_id": 621111, "full_name": "Buehler, Walker",
+  "batters": [
+    {"player_id": 664023, "full_name": "Happ, Ian", "bats": "L", "plate_appearances": 3, "at_bats": 3, "hits": 1, "doubles": 1, "triples": 0, "home_runs": 0, "walks": 0, "hit_by_pitch": 0, "sac_flies": 0, "strikeouts": 2, "pitches": 15, "whiffs": 4, "avg": 0.333, "obp": 0.333, "slg": 0.667},
+    {"player_id": 608324, "full_name": "Bregman, Alex", "bats": "R", "plate_appearances": 3, "at_bats": 2, "hits": 0, "doubles": 0, "triples": 0, "home_runs": 0, "walks": 1, "hit_by_pitch": 0, "sac_flies": 0, "strikeouts": 0, "pitches": 13, "whiffs": 0, "avg": 0.0, "obp": 0.333, "slg": 0.0},
+    {"player_id": 673548, "full_name": "Suzuki, Seiya", "bats": "R", "plate_appearances": 3, "at_bats": 2, "hits": 2, "doubles": 0, "triples": 0, "home_runs": 1, "walks": 1, "hit_by_pitch": 0, "sac_flies": 0, "strikeouts": 0, "pitches": 10, "whiffs": 1, "avg": 1.0, "obp": 1.0, "slg": 2.5}
+  ]
+}
+```
+
+(First 3 of 9 batters shown.) `avg`, `obp` and `slg` are `null`, not `0`,
+when their denominator is 0, for example a batter whose only plate appearance
+was a walk has no at bats. The same 404, 200-with-empty-list and 422 rules as
+the arsenal apply.
+
 ### `GET /games/{game_pk}/summary`
 
 ```
@@ -162,8 +198,8 @@ file is never silently created.
 ## Viewer
 
 http://127.0.0.1:8000 redirects to a read-only viewer at `/viewer/`. Open a
-game, click a pitcher to see their arsenal, and switch between All, vs L and
-vs R. The health badge in the header shows the database status.
+game, click a pitcher to see their arsenal and the batters they faced, and
+switch between All, vs L and vs R. The health badge in the header shows the database status.
 
 It's plain JavaScript modules with no npm, no build step and no extra Python
 dependencies. It only calls the JSON endpoints above, so the API stays the
@@ -214,7 +250,13 @@ values even if validation were bypassed.
   that the catcher holds, so it counts as a whiff.
 - **Bunts are not swings.** Bunt attempts are a different decision from a full
   swing and would distort whiff rates.
-- **Strikeouts and walks** are recognized from the `events` column.
+- **Plate appearances** come from the `events` column. At bats exclude walks,
+  hit-by-pitches, sacrifices and catcher's interference. OBP counts sac flies
+  in its denominator, as the official formula does.
+- **Unknown `events` values are rejected,** like unknown descriptions. The known
+  list includes results that end an inning without ending a plate appearance,
+  such as caught stealing, so those are accepted but not counted as plate
+  appearances.
 
 **Stats:**
 - **Whiff % = whiffs / swings.** It's `null`, not `0`, when there are no
@@ -223,6 +265,8 @@ values even if validation were bypassed.
   balls + strikes = pitches.
 - **Batter and pitcher handedness are stored on each pitch,** not on the
   player, because switch hitters bat from both sides.
+- **AVG, OBP and SLG are computed in the response model** from the counts, so a
+  rate can never disagree with the counts it comes from.
 
 **Layering:**
 - `ingest.py` is a thin command-line wrapper around `app/ingestion.py`.
@@ -244,14 +288,15 @@ app/
 ingest.py         command-line loader
 tasks.py          setup / seed / test / run / all
 data/
-  savant_data.csv real game, Baseball Savant pitcher search
+  savant_data.csv   real game, Baseball Savant pitcher search
+  savant_batter.csv the same game from a batter search, for batter names
   bad_rows.csv    made-up rows demonstrating rejections
 tests/            pytest suite; every test uses its own temporary database
 ```
 
 ## Tests
 
-`python tasks.py test` runs 41 tests, each with its own temporary database:
+`python tasks.py test` runs 51 tests, each with its own temporary database:
 
 - **Ingestion:**
   - A second run reports 0 inserted and 0 updated, with the same row count.
@@ -268,6 +313,10 @@ tests/            pytest suite; every test uses its own temporary database
   - SL: 30% mix, 3 swings, 1 whiff, 33.3%.
   - CU: 20% mix, 0 swings, whiff % null.
   - Mix % within the `batter_hand` filter.
+- **Batters vs pitcher:** every column checked exactly for a known set of plate
+  appearances, including hit-by-pitch and sac flies (not at bats), null rates
+  with no at bats, a switch hitter shown as `S`, the hand filter, and
+  `--names-from batter` naming only the batter.
 - **Endpoints:**
   - 404s for an unknown player and game, and 422 for `batter_hand=X`.
   - Pitcher totals add up to the game total.
@@ -284,12 +333,20 @@ tests/            pytest suite; every test uses its own temporary database
 - **Batters faced** counts each at bat a pitcher threw a pitch in. If a pitcher
   were replaced in the middle of an at bat, both would be credited with that
   batter. That doesn't happen in this game.
-- **Batter names are unknown.** The pitcher search names only the pitcher, so
-  batters are stored as IDs.
+- **Plate appearance credit:** a plate appearance goes to whoever threw its
+  final pitch. Official scoring has exceptions, such as a walk charged to the
+  previous pitcher when he left behind in the count. That doesn't happen in
+  this game.
+- **The intentional walk is also missing from the batter tables:** Michael
+  Conforto shows 1 plate appearance against Buehler instead of 2, so Buehler's
+  batter lines add up to 22 plate appearances against 23 batters faced.
+- **Batter names need a second file,** the batter search, because a single
+  Savant export only names one side.
 - **Rounding:** each mix % is rounded to one decimal on its own, so a filtered
   arsenal can add up to 99.9%.
-- **One game and one writer:** the sample is too small for meaningful rates,
-  and SQLite allows one writer at a time.
+- **One game and one writer:** the sample is too small for meaningful rates
+  (each batter faced a pitcher 1 to 3 times; the viewer says so), and SQLite
+  allows one writer at a time.
 - **The viewer** has no automated browser tests. It's checked by hand.
 
 ## Scaling & trade-offs
@@ -329,9 +386,11 @@ of that:
 
 ## Future work
 
-- **Batter vs pitcher tables:** PA, AB, H, HR, BB and K per matchup. This needs
-  batter names, from a batter-search export or a player ID register, and
-  at-bat rules alongside the swing rules.
+- **Fetch any game** by ID or date from Baseball Savant, instead of
+  downloading CSVs by hand. Loading many games is also what makes the batter
+  tables meaningful.
+- **A player ID register** (for example the Chadwick register) to name every
+  player at once, instead of a second export per game.
 - **Batted-ball quality:** store exit velocity, launch angle and expected stats
   such as xwOBA from the same CSV.
 - **A game list:** a `GET /games` endpoint, with a matching viewer page.

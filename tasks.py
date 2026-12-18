@@ -1,7 +1,7 @@
 """Project tasks that work the same on Windows, macOS and Linux (standard library only).
 
     python tasks.py setup   create .venv and install the app with its dev tools
-    python tasks.py seed    load data/savant_data.csv into statcast.db
+    python tasks.py seed    load the real game (pitches, then batter names) into statcast.db
     python tasks.py test    run the test suite
     python tasks.py run     serve the API and viewer at http://127.0.0.1:8000
     python tasks.py all     setup, seed, test, then run
@@ -38,7 +38,11 @@ def setup() -> None:
 
 def seed() -> None:
     require_venv()
-    run("ingest.py")  # idempotent: running it again changes nothing
+    # Idempotent: running it again changes nothing.
+    run("ingest.py")  # the pitcher search: every pitch, with pitcher names
+    # The batter search has the same pitches with batter names in player_name,
+    # so this run only fills in names (295 unchanged).
+    run("ingest.py", "data/savant_batter.csv", "--names-from", "batter")
 
 
 def test() -> None:

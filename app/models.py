@@ -5,7 +5,7 @@ from pydantic import (
     BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator,
 )
 
-from app.pitch_rules import KNOWN, SWINGS, WHIFFS
+from app.pitch_rules import KNOWN, KNOWN_EVENTS, SWINGS, WHIFFS
 
 # SQLite integers are 64-bit. A larger value must be a rejected row, not a crash.
 PositiveInt = Annotated[int, Field(gt=0, lt=2**63)]
@@ -57,6 +57,13 @@ class PitchRow(BaseModel):
     def description_is_known(cls, value: str) -> str:
         if value not in KNOWN:
             raise ValueError(f"unknown description {value!r}")
+        return value
+
+    @field_validator("events")
+    @classmethod
+    def events_are_known(cls, value: str | None) -> str | None:
+        if value is not None and value not in KNOWN_EVENTS:
+            raise ValueError(f"unknown event {value!r}")
         return value
 
     @computed_field
@@ -114,3 +121,53 @@ class GameSummary(BaseModel):
 class Health(BaseModel):
     status: str
     pitches: int
+
+
+def ratio(numerator: int, denominator: int) -> float | None:
+    """Rounded to 3 places like a batting average; None (not 0) when undefined."""
+    return round(numerator / denominator, 3) if denominator else None
+
+
+class BatterLine(BaseModel):
+    """One batter's results against one pitcher. Rates are derived from the
+    counts here, so the two can never disagree."""
+
+    player_id: int
+    full_name: str | None
+    bats: Literal["L", "R", "S"]  # S: batted from both sides against this pitcher
+    plate_appearances: int
+    at_bats: int
+    hits: int
+    doubles: int
+    triples: int
+    home_runs: int
+    walks: int
+    hit_by_pitch: int
+    sac_flies: int
+    strikeouts: int
+    pitches: int
+    whiffs: int
+
+    @computed_field
+    @property
+    def avg(self) -> float | None:
+        return ratio(self.hits, self.at_bats)
+
+    @computed_field
+    @property
+    def obp(self) -> float | None:
+        on_base = self.hits + self.walks + self.hit_by_pitch
+        return ratio(on_base, self.at_bats + self.walks + self.hit_by_pitch + self.sac_flies)
+
+    @computed_field
+    @property
+    def slg(self) -> float | None:
+        singles = self.hits - self.doubles - self.triples - self.home_runs
+        total_bases = singles + 2 * self.doubles + 3 * self.triples + 4 * self.home_runs
+        return ratio(total_bases, self.at_bats)
+
+
+class BattersResponse(BaseModel):
+    player_id: int
+    full_name: str | None
+    batters: list[BatterLine]

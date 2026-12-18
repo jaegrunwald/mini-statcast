@@ -26,12 +26,10 @@ import { h } from "./dom.js";
  */
 
 /**
- * Find the route whose pattern fits the path.
+ * Find the route whose pattern fits the path, or null.
  *
- * TODO:
- *   Split the pattern and the path on "/". They must have the same number of
- *   parts. A pattern part starting with ":" captures that path part into
- *   params; any other part must match exactly. Return null if no route fits.
+ * Pattern and path are split on "/" and must have the same number of parts.
+ * A ":name" part captures that path part into params; others must match exactly.
  *
  *   matchRoute(routes, "/games/824660")
  *     -> { route: <the /games/:gamePk route>, params: { gamePk: "824660" } }
@@ -61,8 +59,8 @@ export function matchRoute(routes, path) {
 }
 
 /**
- * Go to a view, for example navigate("/games/824660").
- * TODO: set location.hash. The hashchange listener in startRouter does the rest.
+ * Go to a view, for example navigate("/games/824660"). Setting the hash fires
+ * "hashchange", and startRouter's listener does the rest.
  *
  * @param {string} path
  */
@@ -73,19 +71,11 @@ export function navigate(path) {
 /**
  * Render the view for the current hash, and again every time it changes.
  *
- * TODO, inside a `show()` function:
- *   1. Abort the previous view's AbortController and make a new one. Without
- *      this, a slow old response can overwrite the new view.
- *   2. Split location.hash (without the "#") into path and query at "?".
- *      An empty hash means "/".
- *   3. matchRoute(). If nothing matches, show a "Page not found" message.
- *   4. Show a loading message, then `await route.render({ params, query, signal })`
- *      and put the element in the outlet (`outlet.replaceChildren(element)`).
- *   5. catch: ignore AbortError (we cancelled it on purpose); show any other
- *      error's message with the "message error" class.
- *   Then call show() once now, and on every "hashchange" event.
- *
- * Errors are handled once, here, so views can just throw.
+ * Each navigation aborts the previous view's request; if an older response
+ * still arrives, the aborted-signal checks discard it, so a slow response can
+ * never overwrite a newer view. A loading message shows while the view
+ * renders. Errors are handled once, here, so views can just throw: the API's
+ * message ("Game 999 not found") is shown in red.
  *
  * @param {HTMLElement} outlet
  * @param {Route[]} routes

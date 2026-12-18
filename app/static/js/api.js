@@ -34,6 +34,21 @@
  * }} Arsenal
  */
 
+/**
+ * @typedef {{
+ *   player_id: number, full_name: string | null, bats: "L" | "R" | "S",
+ *   plate_appearances: number, at_bats: number, hits: number,
+ *   doubles: number, triples: number, home_runs: number, walks: number,
+ *   hit_by_pitch: number, sac_flies: number, strikeouts: number,
+ *   pitches: number, whiffs: number,
+ *   avg: number | null, obp: number | null, slg: number | null
+ * }} BatterLine
+ */
+
+/**
+ * @typedef {{ player_id: number, full_name: string | null, batters: BatterLine[] }} Batters
+ */
+
 /** An HTTP error, carrying the API's own `detail` message. */
 export class ApiError extends Error {
   /**
@@ -50,12 +65,10 @@ export class ApiError extends Error {
 /**
  * Fetch a path and parse the JSON body.
  *
- * TODO:
- *   1. `await fetch(path, { signal })`
- *   2. If `!response.ok`, read the body (FastAPI sends `{"detail": ...}`) and
- *      throw `new ApiError(response.status, detail)`. A 422's detail is a list,
- *      not a string, so fall back to `response.statusText` when it isn't a string.
- *   3. Otherwise return `response.json()`.
+ * On an error status it throws ApiError with the API's own message, so the
+ * router can show "Game 999 not found". FastAPI sends {"detail": ...}; a 422's
+ * detail is a list rather than a sentence, so that falls back to the status
+ * text. A body that isn't JSON is tolerated rather than hiding the real error.
  *
  * @param {string} path
  * @param {AbortSignal} [signal] lets the router cancel a request that is no longer needed
@@ -82,7 +95,7 @@ export function getHealth(signal) {
 }
 
 /**
- * TODO: call getJSON with `/games/${gamePk}/summary`.
+ * The game's info and one line per pitcher.
  *
  * @param {string | number} gamePk
  * @param {AbortSignal} [signal]
@@ -93,16 +106,30 @@ export function getGameSummary(gamePk, signal) {
 }
 
 /**
- * TODO: call `/pitchers/${playerId}/arsenal`, adding `?batter_hand=L` or R only
- * when `hand` is given. `new URLSearchParams({ batter_hand: hand })` builds the
- * query string.
- *
+ * "?batter_hand=L" when a hand is given, otherwise "".
+ * @param {"L" | "R" | null | undefined} hand
+ */
+function handQuery(hand) {
+  return hand ? `?${new URLSearchParams({ batter_hand: hand })}` : "";
+}
+
+/**
  * @param {string | number} playerId
  * @param {"L" | "R" | null} [hand]
  * @param {AbortSignal} [signal]
  * @returns {Promise<Arsenal>}
  */
 export function getArsenal(playerId, hand, signal) {
-   const query = hand ? `?${new URLSearchParams({ batter_hand: hand })}` : "";
-  return getJSON(`/pitchers/${playerId}/arsenal${query}`, signal);
+  return getJSON(`/pitchers/${playerId}/arsenal${handQuery(hand)}`, signal);
+}
+
+/**
+ * Each batter's results against this pitcher.
+ * @param {string | number} playerId
+ * @param {"L" | "R" | null} [hand]
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<Batters>}
+ */
+export function getBatters(playerId, hand, signal) {
+  return getJSON(`/pitchers/${playerId}/batters${handQuery(hand)}`, signal);
 }
